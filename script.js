@@ -1,122 +1,132 @@
-// script.js — FretFlow UI, fretboard rendering & metronome logic
-(function () {
-  const Data = window.FretFlowData;
-  const Audio = window.FretFlowAudio;
-
-  const NUM_FRETS = 12;
-
-  // DOM elements
+document.addEventListener("DOMContentLoaded", () => {
   const rootSelect = document.getElementById("root-select");
   const modeSelect = document.getElementById("mode-select");
   const patternSelect = document.getElementById("pattern-select");
   const tuningSelect = document.getElementById("tuning-select");
   const showAllNotesCheckbox = document.getElementById("show-all-notes");
+  const showIntervalsCheckbox = document.getElementById("show-intervals");
+  const playPatternBtn = document.getElementById("play-pattern-btn");
   const clearBtn = document.getElementById("clear-btn");
   const activeLabel = document.getElementById("active-label");
-  const fretboardEl = document.getElementById("fretboard");
-  const fretNumbersEl = document.getElementById("fret-numbers");
+  const fretNumbers = document.getElementById("fret-numbers");
+  const fretboard = document.getElementById("fretboard");
 
-  // Metronome DOM
-  const bpmDisplay = document.getElementById("bpm-display");
-  const bpmSlider = document.getElementById("bpm-slider");
   const bpmDown = document.getElementById("bpm-down");
   const bpmUp = document.getElementById("bpm-up");
+  const bpmDisplay = document.getElementById("bpm-display");
+  const bpmSlider = document.getElementById("bpm-slider");
+  const tapTempoBtn = document.getElementById("tap-tempo-btn");
   const metroToggle = document.getElementById("metro-toggle");
-  const beatDots = Array.from(document.querySelectorAll(".beat-dot"));
+  const beatDots = document.querySelectorAll(".beat-dot");
 
-  let isCleared = false;
+  const INTERVAL_NAMES = {
+    0: "R",
+    1: "b2",
+    2: "2",
+    3: "b3",
+    4: "3",
+    5: "4",
+    6: "b5",
+    7: "5",
+    8: "b6",
+    9: "6",
+    10: "b7",
+    11: "7"
+  };
+
+  const INLAY_FRETS = [3, 5, 7, 9, 12];
+  const NUM_FRETS = 12;
+
+  let bpm = 100;
   let metroTimer = null;
   let currentBeat = 0;
+  let tapTimes = [];
 
-  // Populate dropdowns
-  function initControls() {
-    Data.NOTES.forEach((note) => {
+  function populateSelects() {
+    NOTES.forEach((note, idx) => {
       const opt = document.createElement("option");
-      opt.value = note;
+      opt.value = idx;
       opt.textContent = note;
       rootSelect.appendChild(opt);
     });
-    rootSelect.value = "C";
+    rootSelect.value = 0; // C
 
-    Object.entries(Data.TUNINGS).forEach(([key, tuning]) => {
+    Object.keys(TUNINGS).forEach((name) => {
       const opt = document.createElement("option");
-      opt.value = key;
-      opt.textContent = tuning.label;
+      opt.value = name;
+      opt.textContent = name;
       tuningSelect.appendChild(opt);
     });
-    tuningSelect.value = "standard";
 
     populatePatterns();
   }
 
   function populatePatterns() {
-    const mode = modeSelect.value;
-    const source = mode === "chord" ? Data.CHORDS : Data.SCALES;
     patternSelect.innerHTML = "";
+    const mode = modeSelect.value;
+    const source = mode === "scale" ? SCALES : CHORDS;
 
-    Object.entries(source).forEach(([key, item]) => {
+    Object.keys(source).forEach((name) => {
       const opt = document.createElement("option");
-      opt.value = key;
-      opt.textContent = item.label;
+      opt.value = name;
+      opt.textContent = name;
       patternSelect.appendChild(opt);
     });
   }
 
-  // Render fret numbers (0 to 12)
+  function getActiveIntervals() {
+    const mode = modeSelect.value;
+    const pattern = patternSelect.value;
+    const source = mode === "scale" ? SCALES : CHORDS;
+    return source[pattern] || [];
+  }
+
   function renderFretNumbers() {
-    fretNumbersEl.innerHTML = "";
+    fretNumbers.innerHTML = "";
     for (let f = 0; f <= NUM_FRETS; f++) {
-      const num = document.createElement("div");
-      num.textContent = f === 0 ? "Open" : f;
-      fretNumbersEl.appendChild(num);
+      const div = document.createElement("div");
+      div.textContent = f === 0 ? "Open" : f;
+      fretNumbers.appendChild(div);
     }
   }
 
-  // Render fretboard grid
   function renderFretboard() {
-    const rootNote = rootSelect.value;
-    const mode = modeSelect.value;
-    const patternKey = patternSelect.value;
-    const tuning = Data.TUNINGS[tuningSelect.value];
+    fretboard.innerHTML = "";
+    const rootIdx = parseInt(rootSelect.value, 10);
+    const intervals = getActiveIntervals();
     const showAll = showAllNotesCheckbox.checked;
+    const showIntervals = showIntervalsCheckbox.checked;
+    const tuningNotes = TUNINGS[tuningSelect.value];
 
-    const patternNotes = isCleared ? [] : Data.getPatternNotes(rootNote, mode, patternKey);
-    const source = mode === "chord" ? Data.CHORDS : Data.SCALES;
-    const patternLabel = source[patternKey] ? source[patternKey].label : "";
+    activeLabel.textContent = `${NOTES[rootIdx]} ${patternSelect.value}`;
 
-    activeLabel.textContent = isCleared
-      ? "Free Play"
-      : `${rootNote} ${patternLabel}`;
+    // Render from high e string (top) to low E string (bottom)
+    const stringsTopDown = [...tuningNotes].reverse();
 
-    fretboardEl.innerHTML = "";
-
-    tuning.strings.forEach((str, stringIdx) => {
+    stringsTopDown.forEach((openMidi, sIdx) => {
       const row = document.createElement("div");
       row.className = "string-row";
-      row.style.setProperty("--string-gauge", str.gauge);
+      row.style.setProperty("--string-gauge", 1.2 + sIdx * 0.55);
 
-      for (let fret = 0; fret <= NUM_FRETS; fret++) {
-        const midi = str.midi + fret;
-        const noteName = Data.getNoteName(midi);
-        const frequency = Data.midiToFrequency(midi);
+      for (let f = 0; f <= NUM_FRETS; f++) {
+        const midi = openMidi + f;
+        const noteIdx = midi % 12;
+        const interval = (noteIdx - rootIdx + 12) % 12;
+        const isRoot = interval === 0;
+        const inPattern = intervals.includes(interval);
 
-        const fretEl = document.createElement("div");
-        fretEl.className = "fret";
-        if (fret === 0) fretEl.classList.add("nut");
-
-        // Place inlay dots on the middle string gap (between strings 3 and 4)
-        if (stringIdx === 2 && Data.INLAY_FRETS.includes(fret)) {
-          fretEl.classList.add("inlay");
+        const fretCell = document.createElement("div");
+        fretCell.className = "fret";
+        if (f === 0) fretCell.classList.add("nut");
+        if (INLAY_FRETS.includes(f) && sIdx === 2) {
+          fretCell.classList.add("inlay");
         }
 
-        const dot = document.createElement("span");
+        const dot = document.createElement("div");
         dot.className = "note-dot";
-        dot.textContent = noteName;
+        dot.textContent = showIntervals ? INTERVAL_NAMES[interval] : NOTES[noteIdx];
 
-        const isRoot = !isCleared && noteName === rootNote;
-        const inPattern = !isCleared && patternNotes.includes(noteName);
-
-        if (isRoot) {
+        if (isRoot && intervals.length > 0) {
           dot.classList.add("is-root");
         } else if (inPattern) {
           dot.classList.add("in-pattern");
@@ -124,48 +134,94 @@
           dot.classList.add("visible");
         }
 
-        fretEl.addEventListener("click", () => {
-          Audio.playNote(frequency);
-          dot.style.transform = "scale(1.25)";
+        fretCell.addEventListener("click", () => {
+          if (typeof playNote === "function") {
+            playNote(midi);
+          }
+          dot.style.transform = "scale(1.2)";
           setTimeout(() => {
             dot.style.transform = "";
           }, 150);
         });
 
-        fretEl.appendChild(dot);
-        row.appendChild(fretEl);
+        fretCell.appendChild(dot);
+        row.appendChild(fretCell);
       }
 
-      fretboardEl.appendChild(row);
+      fretboard.appendChild(row);
     });
   }
 
-  // Metronome
-  function updateBpmDisplay() {
-    bpmDisplay.textContent = `${bpmSlider.value} BPM`;
+  function playActivePattern() {
+    const rootIdx = parseInt(rootSelect.value, 10);
+    const intervals = getActiveIntervals();
+    if (!intervals.length || typeof playNote !== "function") return;
+
+    const baseMidi = 48 + rootIdx; // C3 octave base
+    const isChord = modeSelect.value === "chord";
+    const stepMs = isChord ? 75 : 260;
+
+    intervals.forEach((semi, i) => {
+      setTimeout(() => {
+        playNote(baseMidi + semi);
+      }, i * stepMs);
+    });
+
+    // Add octave at top for scales
+    if (!isChord) {
+      setTimeout(() => {
+        playNote(baseMidi + 12);
+      }, intervals.length * stepMs);
+    }
+  }
+
+  function updateBpm(newBpm) {
+    bpm = Math.max(40, Math.min(220, Math.round(newBpm)));
+    bpmDisplay.textContent = `${bpm} BPM`;
+    bpmSlider.value = bpm;
     if (metroTimer) {
       stopMetronome();
       startMetronome();
     }
   }
 
-  function tick() {
-    const isAccent = currentBeat === 0;
-    Audio.playClick(isAccent);
+  function handleTapTempo() {
+    const now = performance.now();
+    if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2000) {
+      tapTimes = [];
+    }
+    tapTimes.push(now);
+    if (tapTimes.length > 5) tapTimes.shift();
 
-    beatDots.forEach((dot, idx) => {
-      dot.classList.toggle("active", idx === currentBeat);
-      dot.classList.toggle("accent-beat", idx === 0 && currentBeat === 0);
+    if (tapTimes.length >= 2) {
+      let totalDiff = 0;
+      for (let i = 1; i < tapTimes.length; i++) {
+        totalDiff += tapTimes[i] - tapTimes[i - 1];
+      }
+      const avgMs = totalDiff / (tapTimes.length - 1);
+      updateBpm(60000 / avgMs);
+    }
+  }
+
+  function tick() {
+    beatDots.forEach((dot, i) => {
+      dot.classList.remove("active", "accent-beat");
+      if (i === currentBeat) {
+        dot.classList.add(i === 0 ? "accent-beat" : "active");
+      }
     });
+
+    if (typeof playClick === "function") {
+      playClick(currentBeat === 0);
+    }
 
     currentBeat = (currentBeat + 1) % 4;
   }
 
   function startMetronome() {
-    const intervalMs = 60000 / Number(bpmSlider.value);
     currentBeat = 0;
     tick();
-    metroTimer = setInterval(tick, intervalMs);
+    metroTimer = setInterval(tick, (60 / bpm) * 1000);
     metroToggle.textContent = "Stop";
   }
 
@@ -177,50 +233,33 @@
   }
 
   // Event listeners
-  rootSelect.addEventListener("change", () => {
-    isCleared = false;
-    renderFretboard();
-  });
-
+  rootSelect.addEventListener("change", renderFretboard);
   modeSelect.addEventListener("change", () => {
-    isCleared = false;
     populatePatterns();
     renderFretboard();
   });
-
-  patternSelect.addEventListener("change", () => {
-    isCleared = false;
-    renderFretboard();
-  });
-
+  patternSelect.addEventListener("change", renderFretboard);
   tuningSelect.addEventListener("change", renderFretboard);
   showAllNotesCheckbox.addEventListener("change", renderFretboard);
+  showIntervalsCheckbox.addEventListener("change", renderFretboard);
+  playPatternBtn.addEventListener("click", playActivePattern);
 
   clearBtn.addEventListener("click", () => {
-    isCleared = !isCleared;
-    clearBtn.textContent = isCleared ? "Show Pattern" : "Clear";
+    showAllNotesCheckbox.checked = false;
+    showIntervalsCheckbox.checked = false;
     renderFretboard();
   });
 
-  bpmSlider.addEventListener("input", updateBpmDisplay);
-  bpmDown.addEventListener("click", () => {
-    bpmSlider.value = Math.max(40, Number(bpmSlider.value) - 5);
-    updateBpmDisplay();
-  });
-  bpmUp.addEventListener("click", () => {
-    bpmSlider.value = Math.min(220, Number(bpmSlider.value) + 5);
-    updateBpmDisplay();
-  });
+  bpmDown.addEventListener("click", () => updateBpm(bpm - 1));
+  bpmUp.addEventListener("click", () => updateBpm(bpm + 1));
+  bpmSlider.addEventListener("input", (e) => updateBpm(parseInt(e.target.value, 10)));
+  tapTempoBtn.addEventListener("click", handleTapTempo);
   metroToggle.addEventListener("click", () => {
-    if (metroTimer) {
-      stopMetronome();
-    } else {
-      startMetronome();
-    }
+    if (metroTimer) stopMetronome();
+    else startMetronome();
   });
 
-  // Initialize app
-  initControls();
+  populateSelects();
   renderFretNumbers();
   renderFretboard();
-})();
+});
