@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FretFlow — Interactive Guitar Fretboard</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="app-header">
+<div class="brand">
+<h1>FretFlow</h1>
+<span class="subtitle">Interactive Fretboard & Practice Studio</span>
+</div>
+<div class="status-pill" id="active-label">C Major Scale</div>
+</header>
+<main class="app-main">
+<section class="controls-bar" aria-label="Fretboard Controls">
+<div class="control-group">
+<label for="root-select">Root Note</label>
+<select id="root-select" aria-label="Select root note"></select>
+</div>
+&lt;div class="control-group"&gt;
+    &lt;label for="mode-select"&gt;Display Mode&lt;/label&gt;
+    &lt;select id="mode-select" aria-label="Select display mode"&gt;
+      &lt;option value="scale"&gt;Scale&lt;/option&gt;
+      &lt;option value="chord"&gt;Chord&lt;/option&gt;
+    &lt;/select&gt;
+  &lt;/div&gt;
+
+  &lt;div class="control-group"&gt;
+    &lt;label for="pattern-select"&gt;Scale / Chord&lt;/label&gt;
+    &lt;select id="pattern-select" aria-label="Select scale or chord pattern"&gt;&lt;/select&gt;
+  &lt;/div&gt;
+
+  &lt;div class="control-group"&gt;
+    &lt;label for="tuning-select"&gt;Tuning&lt;/label&gt;
+    &lt;select id="tuning-select" aria-label="Select tuning"&gt;&lt;/select&gt;
+  &lt;/div&gt;
+
+  &lt;div class="control-group toggle-group"&gt;
+    &lt;label&gt;
+      &lt;input type="checkbox" id="show-all-notes" /&gt;
+      Show Note Names
+    &lt;/label&gt;
+  &lt;/div&gt;
+  &lt;div class="control-group toggle-group"&gt;
+    &lt;label&gt;
+      &lt;input type="checkbox" id="show-all-notes" /&gt;
+      Show Note Names
+    &lt;/label&gt;
+  &lt;/div&gt;
+
+  &lt;button type="button" id="clear-btn" class="btn btn-secondary"&gt;Clear&lt;/button&gt;
+&lt;/section&gt;
+
+&lt;section class="fretboard-wrapper" aria-label="Interactive Guitar Fretboard"&gt;
+  &lt;div id="fretboard" class="fretboard"&gt;&lt;/div&gt;
+  &lt;div class="fret-numbers" id="fret-numbers"&gt;&lt;/div&gt;
+&lt;/section&gt;
+
+&lt;section class="metronome-bar" aria-label="Metronome Controls"&gt;
+  &lt;div class="metronome-info"&gt;
+    &lt;span class="metro-title"&gt;Metronome&lt;/span&gt;
+    &lt;span id="bpm-display" class="bpm-display"&gt;100 BPM&lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;div class="metronome-controls"&gt;
+    &lt;button type="button" id="bpm-down" class="btn btn-icon" aria-label="Decrease BPM"&gt;-&lt;/button&gt;
+    &lt;input type="range" id="bpm-slider" min="40" max="220" value="100" aria-label="Tempo in BPM" /&gt;
+    &lt;button type="button" id="bpm-up" class="btn btn-icon" aria-label="Increase BPM"&gt;+&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class="beat-dots" id="beat-dots" aria-hidden="true"&gt;
+    &lt;span class="beat-dot"&gt;&lt;/span&gt;
+    &lt;span class="beat-dot"&gt;&lt;/span&gt;
+    &lt;span class="beat-dot"&gt;&lt;/span&gt;
+    &lt;span class="beat-dot"&gt;&lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;button type="button" id="metro-toggle" class="btn btn-primary"&gt;Start&lt;/button&gt;
+&lt;/section&gt;
+  </main>
+<footer class="app-footer">
+<p>FretFlow — Click any fret to hear the note. Hosted statically with zero build step.</p>
+</footer>
+<!-- Part 1: Music theory data -->
+<script src="data/music.js"></script>
+<!-- Part 2/3: Audio engine & UI logic (to be added next) -->
+<script src="js/audio.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
