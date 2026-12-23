@@ -1,2 +1,2 @@
 # FretFlow
-Guitar app 2
+A web-based guitar learning app featuring interactive fretboard diagrams, chord formulas, and web audio tone generation.'
