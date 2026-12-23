@@ -1,0 +1,19 @@
+{
+  "name": "FretFlow — Guitar Practice App",
+  "short_name": "FretFlow",
+  "description": "Interactive guitar fretboard, chord library, and metronome.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
