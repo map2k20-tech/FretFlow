@@ -19,6 +19,49 @@ document.addEventListener("DOMContentLoaded", () => {
   const metroToggle = document.getElementById("metro-toggle");
   const beatDots = document.querySelectorAll(".beat-dot");
 
+  // Use data/music.js if globals match, otherwise use built-in defaults
+  const SAFE_NOTES =
+    typeof NOTES !== "undefined" && Array.isArray(NOTES)
+      ? NOTES
+      : ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+  const SAFE_TUNINGS =
+    typeof TUNINGS !== "undefined" && TUNINGS
+      ? TUNINGS
+      : {
+          "Standard (EADGBE)": [40, 45, 50, 55, 59, 64],
+          "Drop D (DADGBE)": [38, 45, 50, 55, 59, 64],
+          "Half Step Down (Eb)": [39, 44, 49, 54, 58, 63],
+          "Open G (DGDGBD)": [38, 43, 50, 55, 59, 62]
+        };
+
+  const SAFE_SCALES =
+    typeof SCALES !== "undefined" && SCALES
+      ? SCALES
+      : {
+          "Major (Ionian)": [0, 2, 4, 5, 7, 9, 11],
+          "Minor (Aeolian)": [0, 2, 3, 5, 7, 8, 10],
+          "Major Pentatonic": [0, 2, 4, 7, 9],
+          "Minor Pentatonic": [0, 3, 5, 7, 10],
+          "Blues": [0, 3, 5, 6, 7, 10],
+          "Dorian": [0, 2, 3, 5, 7, 9, 10],
+          "Mixolydian": [0, 2, 4, 5, 7, 9, 10]
+        };
+
+  const SAFE_CHORDS =
+    typeof CHORDS !== "undefined" && CHORDS
+      ? CHORDS
+      : {
+          "Major": [0, 4, 7],
+          "Minor": [0, 3, 7],
+          "Dominant 7": [0, 4, 7, 10],
+          "Major 7": [0, 4, 7, 11],
+          "Minor 7": [0, 3, 7, 10],
+          "Sus2": [0, 2, 7],
+          "Sus4": [0, 5, 7],
+          "Power (5)": [0, 7]
+        };
+
   const INTERVAL_NAMES = {
     0: "R",
     1: "b2",
@@ -41,9 +84,55 @@ document.addEventListener("DOMContentLoaded", () => {
   let metroTimer = null;
   let currentBeat = 0;
   let tapTimes = [];
+  let fallbackAudioCtx = null;
+
+  function triggerNote(midi) {
+    if (typeof playNote === "function") {
+      playNote(midi);
+      return;
+    }
+    // Fallback Web Audio synth
+    if (!fallbackAudioCtx) {
+      fallbackAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (fallbackAudioCtx.state === "suspended") fallbackAudioCtx.resume();
+    const osc = fallbackAudioCtx.createOscillator();
+    const gain = fallbackAudioCtx.createGain();
+    const freq = 440 * Math.pow(2, (midi - 69) / 12);
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, fallbackAudioCtx.currentTime);
+    gain.gain.setValueAtTime(0.25, fallbackAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, fallbackAudioCtx.currentTime + 0.8);
+    osc.connect(gain);
+    gain.connect(fallbackAudioCtx.destination);
+    osc.start();
+    osc.stop(fallbackAudioCtx.currentTime + 0.85);
+  }
+
+  function triggerClick(isAccent) {
+    if (typeof playClick === "function") {
+      playClick(isAccent);
+      return;
+    }
+    if (!fallbackAudioCtx) {
+      fallbackAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (fallbackAudioCtx.state === "suspended") fallbackAudioCtx.resume();
+    const osc = fallbackAudioCtx.createOscillator();
+    const gain = fallbackAudioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(isAccent ? 1000 : 750, fallbackAudioCtx.currentTime);
+    gain.gain.setValueAtTime(0.3, fallbackAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, fallbackAudioCtx.currentTime + 0.05);
+    osc.connect(gain);
+    gain.connect(fallbackAudioCtx.destination);
+    osc.start();
+    osc.stop(fallbackAudioCtx.currentTime + 0.06);
+  }
 
   function populateSelects() {
-    NOTES.forEach((note, idx) => {
+    rootSelect.innerHTML = "";
+    SAFE_NOTES.forEach((note, idx) => {
       const opt = document.createElement("option");
       opt.value = idx;
       opt.textContent = note;
@@ -51,7 +140,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     rootSelect.value = 0; // C
 
-    Object.keys(TUNINGS).forEach((name) => {
+    tuningSelect.innerHTML = "";
+    Object.keys(SAFE_TUNINGS).forEach((name) => {
       const opt = document.createElement("option");
       opt.value = name;
       opt.textContent = name;
@@ -64,7 +154,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function populatePatterns() {
     patternSelect.innerHTML = "";
     const mode = modeSelect.value;
-    const source = mode === "scale" ? SCALES : CHORDS;
+    const source = mode === "scale" ? SAFE_SCALES : SAFE_CHORDS;
 
     Object.keys(source).forEach((name) => {
       const opt = document.createElement("option");
@@ -77,8 +167,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function getActiveIntervals() {
     const mode = modeSelect.value;
     const pattern = patternSelect.value;
-    const source = mode === "scale" ? SCALES : CHORDS;
-    return source[pattern] || [];
+    const source = mode === "scale" ? SAFE_SCALES : SAFE_CHORDS;
+    const entry = source[pattern];
+    if (Array.isArray(entry)) return entry;
+    if (entry && Array.isArray(entry.intervals)) return entry.intervals;
+    return [];
   }
 
   function renderFretNumbers() {
@@ -92,15 +185,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderFretboard() {
     fretboard.innerHTML = "";
-    const rootIdx = parseInt(rootSelect.value, 10);
+    const rootIdx = parseInt(rootSelect.value, 10) || 0;
     const intervals = getActiveIntervals();
     const showAll = showAllNotesCheckbox.checked;
     const showIntervals = showIntervalsCheckbox.checked;
-    const tuningNotes = TUNINGS[tuningSelect.value];
+    const tuningRaw = SAFE_TUNINGS[tuningSelect.value];
+    const tuningNotes = Array.isArray(tuningRaw) ? tuningRaw : [40, 45, 50, 55, 59, 64];
 
-    activeLabel.textContent = `${NOTES[rootIdx]} ${patternSelect.value}`;
+    activeLabel.textContent = `${SAFE_NOTES[rootIdx]} ${patternSelect.value}`;
 
-    // Render from high e string (top) to low E string (bottom)
     const stringsTopDown = [...tuningNotes].reverse();
 
     stringsTopDown.forEach((openMidi, sIdx) => {
@@ -124,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const dot = document.createElement("div");
         dot.className = "note-dot";
-        dot.textContent = showIntervals ? INTERVAL_NAMES[interval] : NOTES[noteIdx];
+        dot.textContent = showIntervals ? INTERVAL_NAMES[interval] : SAFE_NOTES[noteIdx];
 
         if (isRoot && intervals.length > 0) {
           dot.classList.add("is-root");
@@ -135,9 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         fretCell.addEventListener("click", () => {
-          if (typeof playNote === "function") {
-            playNote(midi);
-          }
+          triggerNote(midi);
           dot.style.transform = "scale(1.2)";
           setTimeout(() => {
             dot.style.transform = "";
@@ -153,25 +244,20 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function playActivePattern() {
-    const rootIdx = parseInt(rootSelect.value, 10);
+    const rootIdx = parseInt(rootSelect.value, 10) || 0;
     const intervals = getActiveIntervals();
-    if (!intervals.length || typeof playNote !== "function") return;
+    if (!intervals.length) return;
 
-    const baseMidi = 48 + rootIdx; // C3 octave base
+    const baseMidi = 48 + rootIdx;
     const isChord = modeSelect.value === "chord";
     const stepMs = isChord ? 75 : 260;
 
     intervals.forEach((semi, i) => {
-      setTimeout(() => {
-        playNote(baseMidi + semi);
-      }, i * stepMs);
+      setTimeout(() => triggerNote(baseMidi + semi), i * stepMs);
     });
 
-    // Add octave at top for scales
     if (!isChord) {
-      setTimeout(() => {
-        playNote(baseMidi + 12);
-      }, intervals.length * stepMs);
+      setTimeout(() => triggerNote(baseMidi + 12), intervals.length * stepMs);
     }
   }
 
@@ -198,8 +284,7 @@ document.addEventListener("DOMContentLoaded", () => {
       for (let i = 1; i < tapTimes.length; i++) {
         totalDiff += tapTimes[i] - tapTimes[i - 1];
       }
-      const avgMs = totalDiff / (tapTimes.length - 1);
-      updateBpm(60000 / avgMs);
+      updateBpm(60000 / (totalDiff / (tapTimes.length - 1)));
     }
   }
 
@@ -210,11 +295,7 @@ document.addEventListener("DOMContentLoaded", () => {
         dot.classList.add(i === 0 ? "accent-beat" : "active");
       }
     });
-
-    if (typeof playClick === "function") {
-      playClick(currentBeat === 0);
-    }
-
+    triggerClick(currentBeat === 0);
     currentBeat = (currentBeat + 1) % 4;
   }
 
@@ -232,7 +313,6 @@ document.addEventListener("DOMContentLoaded", () => {
     metroToggle.textContent = "Start";
   }
 
-  // Event listeners
   rootSelect.addEventListener("change", renderFretboard);
   modeSelect.addEventListener("change", () => {
     populatePatterns();
