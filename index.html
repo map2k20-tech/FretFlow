@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FretFlow — Guitar Practice App</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=6" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#111827" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -154,8 +154,10 @@
           <span id="active-label">C Major</span>
         </div>
         <div class="fretboard-wrapper">
-          <div id="fret-numbers" class="fret-numbers"></div>
-          <div id="fretboard" class="fretboard"></div>
+          <div class="fret-layout">
+            <div id="fret-numbers" class="fret-numbers"></div>
+            <div id="fretboard" class="fretboard"></div>
+          </div>
         </div>
       </section>
 
@@ -229,7 +231,7 @@
     </button>
   </nav>
 
-  <script src="script.js?v=4"></script>
+  <script src="script.js?v=6"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
