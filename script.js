@@ -47,13 +47,17 @@ document.addEventListener("DOMContentLoaded", () => {
     osc.stop(audioCtx.currentTime + 0.06);
   }
 
-  // ---- Navigation Tabs ----
+  // ---- Navigation Tabs (Forces single-tab display safely) ----
   const navBtns = document.querySelectorAll(".nav-btn");
   const tabViews = document.querySelectorAll(".tab-view");
 
   function switchTab(tabName) {
     navBtns.forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
-    tabViews.forEach((v) => v.classList.toggle("active", v.id === `tab-${tabName}`));
+    tabViews.forEach((v) => {
+      const isActive = v.id === `tab-${tabName}`;
+      v.classList.toggle("active", isActive);
+      v.style.display = isActive ? "flex" : "none";
+    });
     if (tabName === "stats") renderStats();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -74,6 +78,8 @@ document.addEventListener("DOMContentLoaded", () => {
     subtabSongsBtn.classList.toggle("active", !isChords);
     libChordsView.classList.toggle("active", isChords);
     libSongsView.classList.toggle("active", !isChords);
+    libChordsView.style.display = isChords ? "flex" : "none";
+    libSongsView.style.display = isChords ? "none" : "flex";
   }
 
   subtabChordsBtn.addEventListener("click", () => switchLibSubtab("chords"));
@@ -1333,6 +1339,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ---- Init ----
+  switchTab("home");
+  switchLibSubtab("chords");
   renderDashboard();
   renderChordLibrary("beginner");
   renderSongsList();
