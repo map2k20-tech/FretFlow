@@ -2,89 +2,240 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FretFlow — Interactive Guitar Fretboard</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FretFlow — Guitar Practice App</title>
+  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <link rel="apple-touch-icon" href="icon.svg" />
 </head>
 <body>
-  <div class="app-container">
-    <header class="app-header">
-      <h1>FretFlow</h1>
-      <p class="subtitle">Interactive Guitar Fretboard &amp; Metronome</p>
-    </header>
+  <div class="app-shell">
 
-    <section class="controls-bar">
-      <div class="control-group">
-        <label for="root-select">Root Note</label>
-        <select id="root-select"></select>
+    <!-- ==================== TAB 1: HOME DASHBOARD ==================== -->
+    <main id="tab-home" class="tab-view active">
+      <header class="top-bar">
+        <div class="profile-row">
+          <div class="avatar">FF</div>
+          <div>
+            <p class="welcome-sub">Welcome back,</p>
+            <h1 class="page-title">Home Dashboard</h1>
+          </div>
+        </div>
+        <div class="streak-pill" title="Daily Streak">
+          <span>🔥</span>
+          <span id="streak-count">1</span>
+        </div>
+      </header>
+
+      <section class="goal-card">
+        <div class="goal-info">
+          <p class="card-label">Daily Practice Goal</p>
+          <div class="goal-value">
+            <span id="today-mins">0</span> / 30 mins
+          </div>
+          <p class="goal-sub" id="goal-status">Tap below to log practice</p>
+        </div>
+        <div class="badge-circle">
+          <span class="badge-num" id="badge-streak-num">1</span>
+          <span class="badge-text">STREAK</span>
+        </div>
+      </section>
+
+      <button id="continue-lesson-btn" class="cta-amber" type="button">
+        Continue Lesson
+      </button>
+
+      <div class="quick-log-row">
+        <button class="btn-outline" type="button" data-add-mins="5">+5 min</button>
+        <button class="btn-outline" type="button" data-add-mins="10">+10 min</button>
+        <button class="btn-outline" type="button" data-add-mins="15">+15 min</button>
       </div>
 
-      <div class="control-group">
-        <label for="mode-select">Mode</label>
-        <select id="mode-select">
-          <option value="scale">Scale</option>
-          <option value="chord">Chord</option>
-        </select>
-      </div>
+      <section class="section-block">
+        <h2 class="section-title">Personalized Lessons</h2>
+        <div class="lesson-list">
+          <div class="lesson-card" data-goto-tab="library" data-filter="beginner">
+            <div class="lesson-icon">🎸</div>
+            <div class="lesson-meta">
+              <h3>Open Chords Starter</h3>
+              <p>C, G, D, Em, Am • 10 mins</p>
+            </div>
+            <span class="chevron">›</span>
+          </div>
 
-      <div class="control-group">
-        <label for="pattern-select">Pattern</label>
-        <select id="pattern-select"></select>
-      </div>
+          <div class="lesson-card" data-goto-tab="library" data-filter="intermediate">
+            <div class="lesson-icon">🎵</div>
+            <div class="lesson-meta">
+              <h3>Smooth Transitions &amp; Barre</h3>
+              <p>F Major, Bm, Cadd9 • 15 mins</p>
+            </div>
+            <span class="chevron">›</span>
+          </div>
 
-      <div class="control-group">
-        <label for="tuning-select">Tuning</label>
-        <select id="tuning-select"></select>
-      </div>
+          <div class="lesson-card" data-goto-tab="practice">
+            <div class="lesson-icon">⏱️</div>
+            <div class="lesson-meta">
+              <h3>Interactive Fretboard &amp; Tempo</h3>
+              <p>Scales, intervals &amp; metronome</p>
+            </div>
+            <span class="chevron">›</span>
+          </div>
+        </div>
+      </section>
+    </main>
 
-      <div class="control-group checkbox-group">
-        <label for="show-all-notes">
-          <input type="checkbox" id="show-all-notes" />
-          Show All Notes
-        </label>
-      </div>
+    <!-- ==================== TAB 2: LESSON & CHORD LIBRARY ==================== -->
+    <main id="tab-library" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Chord Library</h1>
+      </header>
 
-      <div class="control-group checkbox-group">
-        <label for="show-intervals">
-          <input type="checkbox" id="show-intervals" />
-          Show Intervals
-        </label>
-      </div>
+      <section class="section-block">
+        <p class="filter-label">Sort by Difficulty</p>
+        <div class="pill-row" id="difficulty-pills">
+          <button class="pill active" data-diff="beginner" type="button">Beginner</button>
+          <button class="pill" data-diff="intermediate" type="button">Intermediate</button>
+          <button class="pill" data-diff="advanced" type="button">Advanced</button>
+        </div>
+      </section>
 
-      <button id="play-pattern-btn" class="btn-primary" type="button">Play Pattern</button>
-      <button id="clear-btn" class="btn-secondary" type="button">Clear</button>
-    </section>
+      <section id="chord-grid" class="chord-grid"></section>
+    </main>
 
-    <section class="fretboard-section">
-      <div class="status-bar">
-        <span id="active-label">C Major</span>
-      </div>
-      <div class="fretboard-wrapper">
-        <div id="fret-numbers" class="fret-numbers"></div>
-        <div id="fretboard" class="fretboard"></div>
-      </div>
-    </section>
+    <!-- ==================== TAB 3: FRETBOARD & METRONOME ==================== -->
+    <main id="tab-practice" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Interactive Practice</h1>
+      </header>
 
-    <section class="metronome-bar">
-      <div class="metro-controls">
-        <button id="bpm-down" class="btn-icon" type="button">-</button>
-        <span id="bpm-display">100 BPM</span>
-        <button id="bpm-up" class="btn-icon" type="button">+</button>
+      <section class="controls-card">
+        <div class="controls-grid">
+          <div class="control-group">
+            <label for="root-select">Root</label>
+            <select id="root-select"></select>
+          </div>
+          <div class="control-group">
+            <label for="mode-select">Mode</label>
+            <select id="mode-select">
+              <option value="scale">Scale</option>
+              <option value="chord">Chord</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="pattern-select">Pattern</label>
+            <select id="pattern-select"></select>
+          </div>
+          <div class="control-group">
+            <label for="tuning-select">Tuning</label>
+            <select id="tuning-select"></select>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <label class="check-label" for="show-all-notes">
+            <input type="checkbox" id="show-all-notes" />
+            All Notes
+          </label>
+          <label class="check-label" for="show-intervals">
+            <input type="checkbox" id="show-intervals" />
+            Intervals
+          </label>
+        </div>
+
+        <div class="action-row">
+          <button id="play-pattern-btn" class="cta-amber small" type="button">Play Pattern</button>
+          <button id="clear-btn" class="btn-outline" type="button">Clear</button>
+        </div>
+      </section>
+
+      <section class="fretboard-card">
+        <div class="status-bar">
+          <span id="active-label">C Major</span>
+        </div>
+        <div class="fretboard-wrapper">
+          <div id="fret-numbers" class="fret-numbers"></div>
+          <div id="fretboard" class="fretboard"></div>
+        </div>
+      </section>
+
+      <section class="metronome-card">
+        <div class="metro-top">
+          <button id="bpm-down" class="btn-circle" type="button">−</button>
+          <span id="bpm-display">100 BPM</span>
+          <button id="bpm-up" class="btn-circle" type="button">+</button>
+        </div>
         <input type="range" id="bpm-slider" min="40" max="220" value="100" />
-        <button id="tap-tempo-btn" class="btn-secondary" type="button">Tap</button>
-        <button id="metro-toggle" class="btn-primary" type="button">Start</button>
+        <div class="metro-actions">
+          <button id="tap-tempo-btn" class="btn-outline" type="button">Tap Tempo</button>
+          <button id="metro-toggle" class="cta-amber small" type="button">Start</button>
+        </div>
+        <div class="beat-indicators">
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 4: SMART TUNER (PHASE 2) ==================== -->
+    <main id="tab-tuner" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Smart Tuner</h1>
+      </header>
+      <div class="placeholder-card">
+        <div class="placeholder-icon">🎛️</div>
+        <h2>Coming in Phase 2</h2>
+        <p>Real-time microphone pitch detection with an arc gauge and clickable E-A-D-G-B-E reference strings.</p>
       </div>
-      <div class="beat-indicators">
-        <span class="beat-dot"></span>
-        <span class="beat-dot"></span>
-        <span class="beat-dot"></span>
-        <span class="beat-dot"></span>
+    </main>
+
+    <!-- ==================== TAB 5: PROGRESS & STATS (PHASE 3) ==================== -->
+    <main id="tab-stats" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Progress &amp; Stats</h1>
+      </header>
+      <div class="placeholder-card">
+        <div class="placeholder-icon">📊</div>
+        <h2>Coming in Phase 3</h2>
+        <p>Weekly practice bar chart, song timeline player, and unlockable achievement badges.</p>
       </div>
-    </section>
+    </main>
+
   </div>
 
-  <script src="data/music.js"></script>
-  <script src="js/audio.js"></script>
-<script src="script.js?v=2"></script>
+  <!-- Fixed Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home" type="button">
+      <span class="nav-icon">⌂</span>
+      <span class="nav-label">Home</span>
+    </button>
+    <button class="nav-btn" data-tab="library" type="button">
+      <span class="nav-icon">◫</span>
+      <span class="nav-label">Chords</span>
+    </button>
+    <button class="nav-btn" data-tab="practice" type="button">
+      <span class="nav-icon">♫</span>
+      <span class="nav-label">Practice</span>
+    </button>
+    <button class="nav-btn" data-tab="tuner" type="button">
+      <span class="nav-icon">◎</span>
+      <span class="nav-label">Tuner</span>
+    </button>
+    <button class="nav-btn" data-tab="stats" type="button">
+      <span class="nav-icon">▤</span>
+      <span class="nav-label">Stats</span>
+    </button>
+  </nav>
+
+  <script src="script.js?v=4"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js");
+      });
+    }
+  </script>
 </body>
 </html>
