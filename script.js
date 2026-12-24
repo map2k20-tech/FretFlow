@@ -45,6 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function switchTab(tabName) {
     navBtns.forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
     tabViews.forEach((v) => v.classList.toggle("active", v.id === `tab-${tabName}`));
+    if (tabName === "stats") renderStats();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -52,8 +53,9 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // ---- Home Dashboard & LocalStorage Progress ----
-  const STORAGE_KEY = "fretflow_progress_v1";
+  // ---- LocalStorage Progress, Weekly History & Badges (Phase 3) ----
+  const STORAGE_KEY = "fretflow_progress_v2";
+  const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const todayStr = new Date().toISOString().slice(0, 10);
 
   function loadProgress() {
@@ -61,7 +63,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
     } catch (e) {}
-    return { streak: 1, lastDate: todayStr, todayMins: 0 };
+    return {
+      streak: 1,
+      lastDate: todayStr,
+      todayMins: 0,
+      totalMins: 0,
+      chordsPlayed: 0,
+      usedTuner: false,
+      history: { [todayStr]: 0 }
+    };
   }
 
   function saveProgress(data) {
@@ -69,11 +79,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const progress = loadProgress();
+  if (!progress.history) progress.history = {};
   if (progress.lastDate !== todayStr) {
     const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     progress.streak = progress.lastDate === yesterday ? progress.streak + 1 : 1;
     progress.lastDate = todayStr;
-    progress.todayMins = 0;
+    progress.todayMins = progress.history[todayStr] || 0;
     saveProgress(progress);
   }
 
@@ -95,9 +106,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll("[data-add-mins]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      progress.todayMins += parseInt(btn.dataset.addMins, 10);
+      const mins = parseInt(btn.dataset.addMins, 10);
+      progress.todayMins += mins;
+      progress.totalMins = (progress.totalMins || 0) + mins;
+      progress.history[todayStr] = progress.todayMins;
       saveProgress(progress);
       renderDashboard();
+      renderStats();
     });
   });
 
@@ -108,9 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".lesson-card").forEach((card) => {
     card.addEventListener("click", () => {
       const target = card.dataset.gotoTab;
-      if (card.dataset.filter) {
-        setDifficulty(card.dataset.filter);
-      }
+      if (card.dataset.filter) setDifficulty(card.dataset.filter);
       switchTab(target);
     });
   });
@@ -150,24 +163,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const fretGap = 18;
 
     let svg = `<svg viewBox="0 0 ${w} ${h}" width="110" height="110">`;
-
     if (baseFret === 1) {
       svg += `<line x1="${left}" y1="${top}" x2="${left + strGap * 5}" y2="${top}" stroke="#e2e8f0" stroke-width="4"/>`;
     } else {
       svg += `<text x="6" y="${top + 13}" fill="#94a3b8" font-size="10" font-weight="700">${baseFret}</text>`;
       svg += `<line x1="${left}" y1="${top}" x2="${left + strGap * 5}" y2="${top}" stroke="#64748b" stroke-width="1.5"/>`;
     }
-
     for (let f = 1; f <= 4; f++) {
       const y = top + f * fretGap;
       svg += `<line x1="${left}" y1="${y}" x2="${left + strGap * 5}" y2="${y}" stroke="#475569" stroke-width="1.2"/>`;
     }
-
     for (let s = 0; s < 6; s++) {
       const x = left + s * strGap;
       svg += `<line x1="${x}" y1="${top}" x2="${x}" y2="${top + fretGap * 4}" stroke="#94a3b8" stroke-width="1.2"/>`;
     }
-
     frets.forEach((f, s) => {
       const x = left + s * strGap;
       if (f === -1) {
@@ -180,7 +189,6 @@ document.addEventListener("DOMContentLoaded", () => {
         svg += `<circle cx="${x}" cy="${y}" r="5.5" fill="#f5b942"/>`;
       }
     });
-
     svg += `</svg>`;
     return svg;
   }
@@ -190,9 +198,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function strumChord(frets) {
     frets.forEach((f, s) => {
-      if (f >= 0) {
-        setTimeout(() => playNote(STANDARD_OPEN_MIDI[s] + f, 1.1), s * 45);
-      }
+      if (f >= 0) setTimeout(() => playNote(STANDARD_OPEN_MIDI[s] + f, 1.1), s * 42);
     });
   }
 
@@ -206,7 +212,11 @@ document.addEventListener("DOMContentLoaded", () => {
         ${createChordSVG(chord.frets)}
         <div class="chord-sub">${chord.full}</div>
       `;
-      card.addEventListener("click", () => strumChord(chord.frets));
+      card.addEventListener("click", () => {
+        strumChord(chord.frets);
+        progress.chordsPlayed = (progress.chordsPlayed || 0) + 1;
+        saveProgress(progress);
+      });
       chordGrid.appendChild(card);
     });
   }
@@ -220,7 +230,83 @@ document.addEventListener("DOMContentLoaded", () => {
     pill.addEventListener("click", () => setDifficulty(pill.dataset.diff));
   });
 
-  // ---- Interactive Fretboard & Metronome ----
+  // ---- Song Timeline Player (Phase 3) ----
+  const PROGRESSIONS = {
+    pop: [
+      { label: "C", frets: [-1, 3, 2, 0, 1, 0] },
+      { label: "G", frets: [3, 2, 0, 0, 0, 3] },
+      { label: "Am", frets: [-1, 0, 2, 2, 1, 0] },
+      { label: "F", frets: [1, 3, 3, 2, 1, 1] }
+    ],
+    ballad: [
+      { label: "G", frets: [3, 2, 0, 0, 0, 3] },
+      { label: "D", frets: [-1, -1, 0, 2, 3, 2] },
+      { label: "Em", frets: [0, 2, 2, 0, 0, 0] },
+      { label: "C", frets: [-1, 3, 2, 0, 1, 0] }
+    ],
+    minor: [
+      { label: "Am", frets: [-1, 0, 2, 2, 1, 0] },
+      { label: "F", frets: [1, 3, 3, 2, 1, 1] },
+      { label: "C", frets: [-1, 3, 2, 0, 1, 0] },
+      { label: "G", frets: [3, 2, 0, 0, 0, 3] }
+    ],
+    blues: [
+      { label: "E", frets: [0, 2, 2, 1, 0, 0] },
+      { label: "A", frets: [-1, 0, 2, 2, 2, 0] },
+      { label: "E", frets: [0, 2, 2, 1, 0, 0] },
+      { label: "B7", frets: [-1, 2, 1, 2, 0, 2] }
+    ]
+  };
+
+  const progSelect = document.getElementById("prog-select");
+  const progPlayBtn = document.getElementById("prog-play-btn");
+  const timelineBlocks = document.getElementById("timeline-blocks");
+  let progTimer = null;
+  let progIndex = 0;
+
+  function renderTimelineBlocks() {
+    timelineBlocks.innerHTML = "";
+    PROGRESSIONS[progSelect.value].forEach((chord, idx) => {
+      const div = document.createElement("div");
+      div.className = "chord-block";
+      div.textContent = chord.label;
+      div.dataset.idx = idx;
+      div.addEventListener("click", () => strumChord(chord.frets));
+      timelineBlocks.appendChild(div);
+    });
+  }
+
+  function stepTimeline() {
+    const chords = PROGRESSIONS[progSelect.value];
+    const blocks = timelineBlocks.querySelectorAll(".chord-block");
+    blocks.forEach((b, i) => b.classList.toggle("active-chord", i === progIndex));
+    strumChord(chords[progIndex].frets);
+    progIndex = (progIndex + 1) % chords.length;
+  }
+
+  function startTimeline() {
+    progIndex = 0;
+    stepTimeline();
+    const barMs = (60 / bpm) * 4 * 1000;
+    progTimer = setInterval(stepTimeline, barMs);
+    progPlayBtn.textContent = "Stop Loop";
+  }
+
+  function stopTimeline() {
+    clearInterval(progTimer);
+    progTimer = null;
+    timelineBlocks.querySelectorAll(".chord-block").forEach((b) => b.classList.remove("active-chord"));
+    progPlayBtn.textContent = "Play Loop";
+  }
+
+  progSelect.addEventListener("change", () => {
+    renderTimelineBlocks();
+    if (progTimer) { stopTimeline(); startTimeline(); }
+  });
+
+  progPlayBtn.addEventListener("click", () => (progTimer ? stopTimeline() : startTimeline()));
+
+  // ---- Interactive Vertical Fretboard & Metronome ----
   const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const TUNINGS = {
     "Standard (EADGBE)": [40, 45, 50, 55, 59, 64],
@@ -325,16 +411,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const intervals = getActiveIntervals();
     const showAll = showAllCheckbox.checked;
     const showIntervals = showIntervalsCheckbox.checked;
-    const stringsTopDown = [...TUNINGS[tuningSelect.value]].reverse();
+    const stringsLeftToRight = TUNINGS[tuningSelect.value];
 
     activeLabel.textContent = `${NOTES[rootIdx]} ${patternSelect.value}`;
 
-    stringsTopDown.forEach((openMidi, sIdx) => {
+    for (let f = 0; f <= 12; f++) {
       const row = document.createElement("div");
-      row.className = "string-row";
-      row.style.setProperty("--string-gauge", 1.1 + sIdx * 0.5);
+      row.className = "fret-row";
+      if (f === 0) row.classList.add("nut-row");
+      if (INLAY_FRETS.includes(f)) row.classList.add("inlay");
 
-      for (let f = 0; f <= 12; f++) {
+      stringsLeftToRight.forEach((openMidi, sIdx) => {
         const midi = openMidi + f;
         const noteIdx = midi % 12;
         const interval = (noteIdx - rootIdx + 12) % 12;
@@ -342,9 +429,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const inPattern = intervals.includes(interval);
 
         const cell = document.createElement("div");
-        cell.className = "fret";
-        if (f === 0) cell.classList.add("nut");
-        if (INLAY_FRETS.includes(f) && sIdx === 2) cell.classList.add("inlay");
+        cell.className = "fret-cell";
+        cell.style.setProperty("--string-gauge", 3.4 - sIdx * 0.45);
 
         const dot = document.createElement("div");
         dot.className = "note-dot";
@@ -362,9 +448,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         cell.appendChild(dot);
         row.appendChild(cell);
-      }
+      });
+
       fretboard.appendChild(row);
-    });
+    }
   }
 
   document.getElementById("play-pattern-btn").addEventListener("click", () => {
@@ -397,10 +484,8 @@ document.addEventListener("DOMContentLoaded", () => {
     bpm = Math.max(40, Math.min(220, Math.round(val)));
     bpmDisplay.textContent = `${bpm} BPM`;
     bpmSlider.value = bpm;
-    if (metroTimer) {
-      stopMetro();
-      startMetro();
-    }
+    if (metroTimer) { stopMetro(); startMetro(); }
+    if (progTimer) { stopTimeline(); startTimeline(); }
   }
 
   function tick() {
@@ -442,10 +527,212 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // ---- Smart Tuner (Phase 2: Web Audio Pitch Detection) ----
+  const tunerToggleBtn = document.getElementById("tuner-toggle-btn");
+  const tunerNoteEl = document.getElementById("tuner-note");
+  const tunerFreqEl = document.getElementById("tuner-freq");
+  const tunerStatusEl = document.getElementById("tuner-status");
+  const tunerNeedle = document.getElementById("tuner-needle");
+  const stringBtns = document.querySelectorAll(".string-btn");
+
+  let tunerStream = null;
+  let tunerAnalyser = null;
+  let tunerRaf = null;
+  let tunerRunning = false;
+
+  stringBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const midi = parseInt(btn.dataset.midi, 10);
+      playNote(midi, 1.4);
+      stringBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      setTimeout(() => btn.classList.remove("active"), 1200);
+    });
+  });
+
+  function autoCorrelate(buf, sampleRate) {
+    let size = buf.length;
+    let rms = 0;
+    for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / size);
+    if (rms < 0.015) return -1;
+
+    let r1 = 0;
+    let r2 = size - 1;
+    const thres = 0.2;
+    for (let i = 0; i < size / 2; i++) {
+      if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+    }
+    for (let i = 1; i < size / 2; i++) {
+      if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+    }
+
+    const slice = buf.slice(r1, r2);
+    size = slice.length;
+    const c = new Float32Array(size);
+    for (let i = 0; i < size; i++) {
+      for (let j = 0; j < size - i; j++) {
+        c[i] += slice[j] * slice[j + i];
+      }
+    }
+
+    let d = 0;
+    while (c[d] > c[d + 1]) d++;
+    let maxval = -1;
+    let maxpos = -1;
+    for (let i = d; i < size; i++) {
+      if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+    }
+    if (maxpos <= 0) return -1;
+    return sampleRate / maxpos;
+  }
+
+  function updateTuner() {
+    if (!tunerRunning || !tunerAnalyser) return;
+    const buf = new Float32Array(tunerAnalyser.fftSize);
+    tunerAnalyser.getFloatTimeDomainData(buf);
+    const freq = autoCorrelate(buf, audioCtx.sampleRate);
+
+    if (freq > 60 && freq < 1000) {
+      const midiFloat = 12 * (Math.log(freq / 440) / Math.log(2)) + 69;
+      const midiRound = Math.round(midiFloat);
+      const cents = Math.round((midiFloat - midiRound) * 100);
+      const noteName = NOTES[((midiRound % 12) + 12) % 12];
+      const octave = Math.floor(midiRound / 12) - 1;
+
+      tunerNoteEl.textContent = `${noteName}${octave}`;
+      tunerFreqEl.textContent = `${freq.toFixed(1)} Hz`;
+
+      const angle = Math.max(-48, Math.min(48, cents * 0.96));
+      tunerNeedle.setAttribute("transform", `rotate(${angle} 120 122)`);
+
+      tunerStatusEl.classList.remove("in-tune", "sharp", "flat");
+      if (Math.abs(cents) <= 5) {
+        tunerStatusEl.textContent = "In Tune ✓";
+        tunerStatusEl.classList.add("in-tune");
+      } else if (cents > 5) {
+        tunerStatusEl.textContent = `Sharp (+${cents} cents) — Tune down`;
+        tunerStatusEl.classList.add("sharp");
+      } else {
+        tunerStatusEl.textContent = `Flat (${cents} cents) — Tune up`;
+        tunerStatusEl.classList.add("flat");
+      }
+    }
+
+    tunerRaf = requestAnimationFrame(updateTuner);
+  }
+
+  async function startTuner() {
+    try {
+      ensureAudio();
+      tunerStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const source = audioCtx.createMediaStreamSource(tunerStream);
+      tunerAnalyser = audioCtx.createAnalyser();
+      tunerAnalyser.fftSize = 2048;
+      source.connect(tunerAnalyser);
+      tunerRunning = true;
+      progress.usedTuner = true;
+      saveProgress(progress);
+      tunerToggleBtn.textContent = "Stop Mic";
+      tunerStatusEl.textContent = "Listening… pluck a string";
+      updateTuner();
+    } catch (err) {
+      tunerStatusEl.textContent = "Mic permission denied";
+    }
+  }
+
+  function stopTuner() {
+    tunerRunning = false;
+    if (tunerRaf) cancelAnimationFrame(tunerRaf);
+    if (tunerStream) {
+      tunerStream.getTracks().forEach((t) => t.stop());
+      tunerStream = null;
+    }
+    tunerToggleBtn.textContent = "Start Mic";
+    tunerStatusEl.textContent = "Mic stopped";
+    tunerStatusEl.classList.remove("in-tune", "sharp", "flat");
+    tunerNeedle.setAttribute("transform", "rotate(0 120 122)");
+  }
+
+  tunerToggleBtn.addEventListener("click", () => {
+    if (tunerRunning) stopTuner();
+    else startTuner();
+  });
+
+  // ---- Progress & Stats Rendering (Phase 3) ----
+  const statTotalMinsEl = document.getElementById("stat-total-mins");
+  const statStreakEl = document.getElementById("stat-streak");
+  const statBadgesEl = document.getElementById("stat-badges");
+  const weeklyChartEl = document.getElementById("weekly-chart");
+  const weeklyTotalLabelEl = document.getElementById("weekly-total-label");
+  const badgesGridEl = document.getElementById("badges-grid");
+
+  function renderStats() {
+    statTotalMinsEl.textContent = progress.totalMins || 0;
+    statStreakEl.textContent = `${progress.streak}d`;
+
+    // Build last 7 days bar chart
+    const days = [];
+    let weeklyTotal = 0;
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000);
+      const key = d.toISOString().slice(0, 10);
+      const val = progress.history[key] || 0;
+      weeklyTotal += val;
+      days.push({ label: DAY_LABELS[d.getDay()], val, isToday: i === 0 });
+    }
+
+    const maxVal = Math.max(30, ...days.map((d) => d.val));
+    weeklyTotalLabelEl.textContent = `${weeklyTotal} mins`;
+    weeklyChartEl.innerHTML = "";
+    days.forEach((d) => {
+      const pct = Math.round((d.val / maxVal) * 100);
+      const col = document.createElement("div");
+      col.className = "bar-col";
+      col.innerHTML = `
+        <span class="bar-val">${d.val > 0 ? d.val : ""}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="height: ${pct}%"></div>
+        </div>
+        <span class="bar-day ${d.isToday ? "today" : ""}">${d.label}</span>
+      `;
+      weeklyChartEl.appendChild(col);
+    });
+
+    // Achievement Badges
+    const BADGES = [
+      { icon: "🎸", title: "First Session", desc: "Log 5+ mins", unlocked: (progress.totalMins || 0) >= 5 },
+      { icon: "🔥", title: "3-Day Streak", desc: "Practice 3 days", unlocked: progress.streak >= 3 },
+      { icon: "🏆", title: "Goal Crusher", desc: "30 mins in a day", unlocked: progress.todayMins >= 30 },
+      { icon: "🎵", title: "Chord Explorer", desc: "Play 5 chords", unlocked: (progress.chordsPlayed || 0) >= 5 },
+      { icon: "⏱️", title: "60-Min Club", desc: "Log 60 total mins", unlocked: (progress.totalMins || 0) >= 60 },
+      { icon: "🎛️", title: "Tuning Pro", desc: "Use Smart Tuner", unlocked: !!progress.usedTuner }
+    ];
+
+    const unlockedCount = BADGES.filter((b) => b.unlocked).length;
+    statBadgesEl.textContent = `${unlockedCount}/${BADGES.length}`;
+
+    badgesGridEl.innerHTML = "";
+    BADGES.forEach((b) => {
+      const card = document.createElement("div");
+      card.className = `badge-card ${b.unlocked ? "unlocked" : ""}`;
+      card.innerHTML = `
+        <div class="badge-card-icon">${b.icon}</div>
+        <div>
+          <h3>${b.title}</h3>
+          <p>${b.desc}</p>
+        </div>
+      `;
+      badgesGridEl.appendChild(card);
+    });
+  }
+
   // ---- Init ----
   renderDashboard();
   renderChordLibrary("beginner");
+  renderTimelineBlocks();
   populateSelects();
   renderFretNumbers();
   renderFretboard();
+  renderStats();
 });
