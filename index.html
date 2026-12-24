@@ -3,127 +3,475 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FretFlow — Guitar Practice App</title>
+  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#111827" />
-  <title>FretFlow</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="stylesheet" href="./style.css?v=13" />
+  <link rel="apple-touch-icon" href="icon.svg" />
 </head>
 <body>
-  <header class="app-header">
-    <h1>FretFlow</h1>
-    <nav class="main-nav">
-      <button class="nav-btn active" data-view="songs-view" type="button">Songs</button>
-      <button class="nav-btn" data-view="lib-chords-view" type="button">Chords</button>
-    </nav>
-  </header>
+  <div class="app-shell">
 
-  <main class="container">
-    <!-- SONGS VIEW -->
-    <section id="songs-view" class="view active">
-      <div class="utility-row" style="justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-        <h2>My Songs</h2>
-        <button id="new-song-btn" class="btn-primary small-btn" type="button">+ New Song</button>
-      </div>
-
-      <div id="songs-list" class="songs-list"></div>
-
-      <!-- SONG EDITOR -->
-      <div id="song-editor-card" class="card" style="display: none; margin-top: 1rem;">
-        <h3 id="editor-heading">Add Song</h3>
-
-        <div class="control-group">
-          <label for="song-title-input">Song Title</label>
-          <div class="utility-row">
-            <input type="text" id="song-title-input" class="song-input" placeholder="e.g., Puthu Mazha" />
-            <button id="find-chords-web-btn" class="btn-outline small-btn" type="button">🔍 Find Chords</button>
+    <!-- ==================== TAB 1: HOME DASHBOARD ==================== -->
+    <main id="tab-home" class="tab-view active">
+      <header class="top-bar">
+        <div class="profile-row">
+          <div class="avatar">FF</div>
+          <div>
+            <p class="welcome-sub">Welcome back,</p>
+            <h1 class="page-title">Home Dashboard</h1>
           </div>
         </div>
-
-        <div class="control-group">
-          <label for="song-artist-input">Artist (Optional)</label>
-          <input type="text" id="song-artist-input" class="song-input" placeholder="e.g., Sarvam Maya" />
+        <div class="streak-pill" title="Daily Streak">
+          <span>🔥</span>
+          <span id="streak-count">1</span>
         </div>
+      </header>
 
-        <div class="control-group">
-          <label for="song-yt-input">YouTube URL (Optional)</label>
-          <input type="url" id="song-yt-input" class="song-input" placeholder="https://www.youtube.com/watch?v=..." />
+      <section class="goal-card">
+        <div class="goal-info">
+          <p class="card-label">Daily Practice Goal</p>
+          <div class="goal-value">
+            <span id="today-mins">0</span> / 30 mins
+          </div>
+          <p class="goal-sub" id="goal-status">Tap below to log practice</p>
         </div>
+        <div class="badge-circle">
+          <span class="badge-num" id="badge-streak-num">1</span>
+          <span class="badge-text">STREAK</span>
+        </div>
+      </section>
 
-        <div class="control-group">
-          <label for="song-content-input">Chords &amp; Lyrics (No brackets needed)</label>
-          <textarea id="song-content-input" class="song-textarea" rows="10" placeholder="Paste any chords-over-lyrics sheet straight in, e.g.:&#10;G       D       Em      C&#10;Puthu mazha pozhiyum neram..."></textarea>
+      <button id="continue-lesson-btn" class="cta-amber" type="button">
+        Continue Lesson
+      </button>
+
+      <div class="quick-log-row">
+        <button class="btn-outline" type="button" data-add-mins="5">+5 min</button>
+        <button class="btn-outline" type="button" data-add-mins="10">+10 min</button>
+        <button class="btn-outline" type="button" data-add-mins="15">+15 min</button>
+      </div>
+
+      <section class="section-block">
+        <h2 class="section-title">Personalized Lessons</h2>
+        <div class="lesson-list">
+          <div class="lesson-card" data-goto-tab="library" data-filter="beginner">
+            <div class="lesson-icon">🎸</div>
+            <div class="lesson-meta">
+              <h3>Open Chords Starter</h3>
+              <p>C, G, D, Em, Am • Alternate voicings</p>
+            </div>
+            <span class="chevron">›</span>
+          </div>
+
+          <div class="lesson-card" data-goto-tab="library" data-filter="intermediate">
+            <div class="lesson-icon">🎵</div>
+            <div class="lesson-meta">
+              <h3>Smooth Transitions &amp; Barre</h3>
+              <p>F Major, Bm, Cadd9 • 15 mins</p>
+            </div>
+            <span class="chevron">›</span>
+          </div>
+
+          <div class="lesson-card" data-goto-tab="practice">
+            <div class="lesson-icon">⏱️</div>
+            <div class="lesson-meta">
+              <h3>Interactive Fretboard &amp; Tempo</h3>
+              <p>Song timeline, scales &amp; strumming</p>
+            </div>
+            <span class="chevron">›</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: LIBRARY (CHORDS + SONGS) ==================== -->
+    <main id="tab-library" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Library</h1>
+      </header>
+
+      <div class="lib-switch">
+        <button id="subtab-chords-btn" class="lib-switch-btn active" type="button">Chords Library</button>
+        <button id="subtab-songs-btn" class="lib-switch-btn" type="button">Song Library</button>
+      </div>
+
+      <!-- SUB-VIEW 1: CHORDS LIBRARY -->
+      <div id="lib-chords-view" class="lib-subview active">
+        <section class="section-block">
+          <p class="filter-label">Sort by Difficulty</p>
+          <div class="pill-row" id="difficulty-pills">
+            <button class="pill active" data-diff="beginner" type="button">Beginner</button>
+            <button class="pill" data-diff="intermediate" type="button">Intermediate</button>
+            <button class="pill" data-diff="advanced" type="button">Advanced</button>
+            <button class="pill" data-diff="alldb" type="button">All Keys (DB)</button>
+          </div>
+          <div id="db-key-bar" class="pill-row" style="display: none; margin-top: 0.35rem;"></div>
+          <p class="filter-label" style="margin-top:0.2rem;">Tap any chord to view alternate voicings</p>
+        </section>
+
+        <section id="chord-grid" class="chord-grid"></section>
+      </div>
+
+      <!-- SUB-VIEW 2: SONG LIBRARY -->
+      <div id="lib-songs-view" class="lib-subview">
+        <div class="songs-top-row">
+          <p class="filter-label">Saved Lyrics &amp; Chord Sheets</p>
+          <button id="new-song-btn" class="cta-amber small" type="button">+ New Song</button>
         </div>
 
         <div class="utility-row">
-          <button id="save-song-btn" class="btn-primary" type="button">Save Song</button>
-          <button id="cancel-edit-btn" class="btn-outline" type="button">Cancel</button>
+          <input type="search" id="song-search-input" class="song-input" placeholder="Search saved songs..." />
+          <button id="export-data-btn" class="btn-outline small-btn" type="button">Export</button>
+          <label class="btn-outline small-btn file-label-btn">
+            Import
+            <input type="file" id="import-data-input" accept=".json" hidden />
+          </label>
         </div>
-      </div>
 
-      <!-- SONG READER -->
-      <div id="song-reader-card" class="card" style="display: none; margin-top: 1rem;">
-        <div class="utility-row" style="justify-content: space-between; align-items: center;">
+        <!-- Song Editor -->
+        <section id="song-editor-card" class="song-editor-card" style="display: none;">
+          <div class="control-group">
+            <label for="song-title-input">Song Title</label>
+            <div class="utility-row">
+              <input type="text" id="song-title-input" class="song-input" placeholder="e.g., Puthu Mazha" />
+              <button id="find-chords-web-btn" class="btn-outline small-btn" type="button">🔍 Find Chords</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <label for="song-artist-input">Artist / Key (optional)</label>
+            <input type="text" id="song-artist-input" class="song-input" placeholder="e.g., Key of G • Original" />
+          </div>
+          <div class="control-group">
+            <label for="song-yt-input">YouTube Link (optional)</label>
+            <input type="url" id="song-yt-input" class="song-input" placeholder="https://youtu.be/... or youtube.com/watch?v=..." />
+          </div>
+          <div class="control-group">
+            <label for="song-content-input">Chord Sheet / Lyrics (no [brackets] needed)</label>
+            <textarea id="song-content-input" class="song-textarea" rows="8" placeholder="G              D
+Example line of lyrics
+Em             C
+Another line goes here"></textarea>
+          </div>
+          <div class="action-row">
+            <button id="save-song-btn" class="cta-amber small" type="button">Save Song</button>
+            <button id="cancel-song-btn" class="btn-outline" type="button">Cancel</button>
+          </div>
+        </section>
+
+        <!-- Saved Songs List -->
+        <section id="songs-list" class="lesson-list"></section>
+
+        <!-- Active Song Reader -->
+        <section id="song-reader-card" class="song-reader-card" style="display: none;">
+          <div class="reader-head">
+            <div>
+              <h2 id="reader-title" class="reader-title">Song Title</h2>
+              <p id="reader-artist" class="reader-artist"></p>
+            </div>
+            <div class="reader-actions">
+              <button id="edit-song-btn" class="btn-outline small-btn" type="button">Edit</button>
+              <button id="delete-song-btn" class="btn-outline small-btn danger-btn" type="button">Delete</button>
+            </div>
+          </div>
+
+          <div id="yt-embed-wrap" class="yt-embed-wrap" style="display: none;"></div>
+
+          <div class="song-tools-row">
+            <div class="tool-chip">
+              <span class="tool-label">Transpose</span>
+              <div class="tool-controls">
+                <button id="transpose-down-btn" class="mini-circle" type="button">−</button>
+                <span id="transpose-val">0</span>
+                <button id="transpose-up-btn" class="mini-circle" type="button">+</button>
+              </div>
+            </div>
+
+            <div class="tool-chip">
+              <span class="tool-label">Capo</span>
+              <select id="capo-select" class="capo-select">
+                <option value="0">None</option>
+                <option value="1">Fret 1</option>
+                <option value="2">Fret 2</option>
+                <option value="3">Fret 3</option>
+                <option value="4">Fret 4</option>
+                <option value="5">Fret 5</option>
+                <option value="6">Fret 6</option>
+                <option value="7">Fret 7</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="scroll-controls">
+            <button id="scroll-toggle-btn" class="cta-amber small" type="button">▶ Auto-Scroll</button>
+            <label class="speed-label" for="scroll-speed-slider">
+              Speed: <span id="scroll-speed-val">2</span>x
+              <input type="range" id="scroll-speed-slider" min="1" max="8" value="2" />
+            </label>
+            <button id="scroll-top-btn" class="btn-outline small-btn" type="button">Top</button>
+          </div>
+
+          <p class="filter-label">Tip: Tap any highlighted chord inside the lyrics to see its diagram</p>
+          <div id="song-sheet-view" class="song-sheet-view"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Alternate Chord Voicings Modal -->
+    <div id="chord-modal" class="chord-modal" style="display: none;">
+      <div class="chord-modal-sheet">
+        <div class="chord-modal-head">
           <div>
-            <h2 id="reader-title">Song Title</h2>
-            <p id="reader-artist" class="muted"></p>
+            <h2 id="modal-chord-title" class="modal-chord-title">C Major</h2>
+            <p class="modal-chord-sub">Tap any voicing to hear it</p>
           </div>
-          <div class="utility-row">
-            <button id="edit-song-btn" class="btn-outline small-btn" type="button">Edit</button>
-            <button id="delete-song-btn" class="btn-outline small-btn" type="button">Delete</button>
-          </div>
+          <button id="close-chord-modal" class="btn-circle" type="button">×</button>
         </div>
-
-        <div id="reader-yt-wrap" style="display: none; margin: 0.75rem 0;">
-          <iframe id="reader-yt-frame" width="100%" height="200" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-        </div>
-
-        <div class="utility-row" style="margin: 0.75rem 0; flex-wrap: wrap; gap: 0.5rem;">
-          <div class="transpose-box">
-            <span class="muted">Transpose:</span>
-            <button id="transpose-down-btn" class="btn-outline small-btn" type="button">-</button>
-            <span id="transpose-val">0</span>
-            <button id="transpose-up-btn" class="btn-outline small-btn" type="button">+</button>
-          </div>
-          <div class="transpose-box">
-            <span class="muted">Capo:</span>
-            <button id="capo-down-btn" class="btn-outline small-btn" type="button">-</button>
-            <span id="capo-val">0</span>
-            <button id="capo-up-btn" class="btn-outline small-btn" type="button">+</button>
-          </div>
-        </div>
-
-        <pre id="song-sheet-view" class="song-sheet"></pre>
+        <div id="modal-voicings-grid" class="chord-grid"></div>
       </div>
-    </section>
-
-    <!-- CHORDS LIBRARY VIEW -->
-    <section id="lib-chords-view" class="view" style="display: none;">
-      <h2>Chords Library</h2>
-      <div class="pill-row" id="difficulty-pills">
-        <button class="pill active" data-diff="beginner" type="button">Beginner</button>
-        <button class="pill" data-diff="intermediate" type="button">Intermediate</button>
-        <button class="pill" data-diff="advanced" type="button">Advanced</button>
-        <button class="pill" data-diff="alldb" type="button">All Keys (DB)</button>
-      </div>
-      <div id="db-key-bar" class="pill-row" style="display: none; margin-top: 0.35rem; flex-wrap: wrap;"></div>
-      <div id="chord-grid" class="chord-grid" style="margin-top: 1rem;"></div>
-    </section>
-  </main>
-
-  <!-- CHORD DIAGRAM MODAL -->
-  <div id="chord-modal" class="modal" style="display: none;">
-    <div class="modal-content">
-      <div class="utility-row" style="justify-content: space-between; align-items: center;">
-        <h3 id="modal-chord-name">Chord</h3>
-        <button id="close-modal-btn" class="btn-outline small-btn" type="button">Close</button>
-      </div>
-      <p id="modal-chord-full" class="muted"></p>
-      <div id="modal-chord-svg" style="display: flex; justify-content: center; margin: 1rem 0;"></div>
-      <div id="modal-voicing-bar" class="pill-row" style="justify-content: center; flex-wrap: wrap;"></div>
     </div>
+
+    <!-- ==================== TAB 3: PRACTICE PLAYER, FRETBOARD & METRONOME ==================== -->
+    <main id="tab-practice" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Interactive Practice</h1>
+      </header>
+
+      <section class="timeline-card">
+        <div class="timeline-head">
+          <div>
+            <p class="card-label">Song Timeline Player</p>
+            <select id="prog-select" class="prog-select">
+              <option value="pop">Pop Anthem (C – G – Am – F)</option>
+              <option value="ballad">Soft Ballad (G – D – Em – C)</option>
+              <option value="minor">Indie Minor (Am – F – C – G)</option>
+              <option value="blues">12-Bar Starter (E – A – E – B7)</option>
+            </select>
+          </div>
+          <button id="prog-play-btn" class="cta-amber small" type="button">Play Loop</button>
+        </div>
+        <div id="timeline-blocks" class="timeline-blocks"></div>
+      </section>
+
+      <section class="controls-card">
+        <div class="controls-grid">
+          <div class="control-group">
+            <label for="root-select">Root</label>
+            <select id="root-select"></select>
+          </div>
+          <div class="control-group">
+            <label for="mode-select">Mode</label>
+            <select id="mode-select">
+              <option value="scale">Scale</option>
+              <option value="chord">Chord</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="pattern-select">Pattern</label>
+            <select id="pattern-select"></select>
+          </div>
+          <div class="control-group">
+            <label for="tuning-select">Tuning</label>
+            <select id="tuning-select"></select>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <label class="check-label" for="show-all-notes">
+            <input type="checkbox" id="show-all-notes" />
+            All Notes
+          </label>
+          <label class="check-label" for="show-intervals">
+            <input type="checkbox" id="show-intervals" />
+            Intervals
+          </label>
+        </div>
+
+        <div class="action-row">
+          <button id="play-pattern-btn" class="cta-amber small" type="button">Play Pattern</button>
+          <button id="clear-btn" class="btn-outline" type="button">Clear</button>
+        </div>
+      </section>
+
+      <section class="fretboard-card">
+        <div class="status-bar">
+          <span id="active-label">C Major</span>
+        </div>
+        <div class="fretboard-wrapper">
+          <div class="fret-layout">
+            <div id="fret-numbers" class="fret-numbers"></div>
+            <div id="fretboard" class="fretboard"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="metronome-card">
+        <div class="metro-top">
+          <button id="bpm-down" class="btn-circle" type="button">−</button>
+          <span id="bpm-display">100 BPM</span>
+          <button id="bpm-up" class="btn-circle" type="button">+</button>
+        </div>
+        <input type="range" id="bpm-slider" min="40" max="220" value="100" />
+        <div class="metro-actions">
+          <button id="tap-tempo-btn" class="btn-outline" type="button">Tap Tempo</button>
+          <button id="metro-toggle" class="cta-amber small" type="button">Start</button>
+        </div>
+        <div class="beat-indicators">
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+          <span class="beat-dot"></span>
+        </div>
+      </section>
+
+      <section class="controls-card">
+        <div class="timeline-head">
+          <div>
+            <p class="card-label">Strumming Guide</p>
+            <select id="strum-select" class="prog-select">
+              <option value="island">Island Strum (↓ ↓ ↑ ↑ ↓ ↑)</option>
+              <option value="pop">Pop 4/4 (↓ ↓ ↓ ↑ ↓ ↑)</option>
+              <option value="ballad">Slow Ballad (↓ _ ↓ ↑ _ ↑ ↓ ↑)</option>
+              <option value="folk">Folk Boom-Chicka (↓ ↓ ↑ ↓ ↓ ↑)</option>
+            </select>
+          </div>
+          <label class="check-label">
+            <input type="checkbox" id="speed-trainer-toggle" />
+            +2 BPM / 4 bars
+          </label>
+        </div>
+        <div id="strum-display" class="strum-display"></div>
+      </section>
+
+      <section class="controls-card">
+        <p class="card-label">1-Minute Chord Change Challenge</p>
+        <div class="challenge-row">
+          <span class="challenge-pair" id="challenge-pair">C ↔ G</span>
+          <span class="challenge-timer" id="challenge-timer">60s</span>
+        </div>
+        <div class="action-row">
+          <button id="challenge-start-btn" class="cta-amber small" type="button">Start 60s</button>
+          <button id="challenge-tap-btn" class="btn-outline" type="button" disabled>Switch (+1)</button>
+          <span class="challenge-score">Count: <strong id="challenge-count">0</strong></span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 4: SMART AUTO TUNER ==================== -->
+    <main id="tab-tuner" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Smart Tuner</h1>
+        <span class="tuner-badge">Standard</span>
+      </header>
+
+      <section class="tuner-card">
+        <div class="gt-tuner-top">
+          <span class="tuner-badge">Guitar 6-string • Standard</span>
+          <label class="gt-auto-toggle">
+            AUTO
+            <input type="checkbox" id="tuner-auto-toggle" checked />
+          </label>
+        </div>
+
+        <div class="gt-track-wrap">
+          <span class="gt-flat-label">♭</span>
+          <div class="gt-center-line"></div>
+          <div id="gt-bubble" class="gt-bubble">--</div>
+          <span class="gt-sharp-label">#</span>
+        </div>
+
+        <div class="tuner-readout">
+          <div id="tuner-note" class="tuner-note">--</div>
+          <div id="tuner-freq" class="tuner-freq">0.0 Hz</div>
+          <div id="tuner-status" class="tuner-status">Start tuning by playing any string</div>
+        </div>
+
+        <button id="tuner-toggle-btn" class="cta-amber" type="button">
+          Start Mic
+        </button>
+
+        <div class="ref-strings-block">
+          <p class="filter-label">Tap a string to lock or hear tone</p>
+          <div class="ref-string-row">
+            <button class="string-btn" data-midi="40" data-name="E2" type="button"><span>E</span><small>6th</small></button>
+            <button class="string-btn" data-midi="45" data-name="A2" type="button"><span>A</span><small>5th</small></button>
+            <button class="string-btn" data-midi="50" data-name="D3" type="button"><span>D</span><small>4th</small></button>
+            <button class="string-btn" data-midi="55" data-name="G3" type="button"><span>G</span><small>3rd</small></button>
+            <button class="string-btn" data-midi="59" data-name="B3" type="button"><span>B</span><small>2nd</small></button>
+            <button class="string-btn" data-midi="64" data-name="E4" type="button"><span>E</span><small>1st</small></button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 5: PROGRESS & STATS ==================== -->
+    <main id="tab-stats" class="tab-view">
+      <header class="top-bar">
+        <h1 class="page-title">Progress &amp; Stats</h1>
+      </header>
+
+      <section class="stats-summary-row">
+        <div class="stat-box">
+          <span class="stat-label">Total Mins</span>
+          <span class="stat-num" id="stat-total-mins">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Streak</span>
+          <span class="stat-num" id="stat-streak">1d</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Badges</span>
+          <span class="stat-num" id="stat-badges">0/6</span>
+        </div>
+      </section>
+
+      <section class="chart-card">
+        <div class="chart-head">
+          <h2 class="section-title">Weekly Practice</h2>
+          <span class="chart-sub" id="weekly-total-label">0 mins</span>
+        </div>
+        <div id="weekly-chart" class="weekly-chart"></div>
+      </section>
+
+      <section class="section-block">
+        <h2 class="section-title">Achievement Badges</h2>
+        <div id="badges-grid" class="badges-grid"></div>
+      </section>
+    </main>
+
   </div>
 
-  <script src="./script.js?v=13"></script>
+  <!-- Fixed Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home" type="button">
+      <span class="nav-icon">⌂</span>
+      <span class="nav-label">Home</span>
+    </button>
+    <button class="nav-btn" data-tab="library" type="button">
+      <span class="nav-icon">◫</span>
+      <span class="nav-label">Library</span>
+    </button>
+    <button class="nav-btn" data-tab="practice" type="button">
+      <span class="nav-icon">♫</span>
+      <span class="nav-label">Practice</span>
+    </button>
+    <button class="nav-btn" data-tab="tuner" type="button">
+      <span class="nav-icon">◎</span>
+      <span class="nav-label">Tuner</span>
+    </button>
+    <button class="nav-btn" data-tab="stats" type="button">
+      <span class="nav-icon">▤</span>
+      <span class="nav-label">Stats</span>
+    </button>
+  </nav>
+
+  <script src="script.js?v=14"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js");
+      });
+    }
+  </script>
 </body>
 </html>
