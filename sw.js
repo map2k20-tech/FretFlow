@@ -1,9 +1,9 @@
-const CACHE_NAME = "fretflow-cache-v7";
+const CACHE_NAME = "fretflow-cache-v9";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=6",
-  "./script.js?v=6",
+  "./style.css?v=8",
+  "./script.js?v=8",
   "./manifest.json",
   "./icon.svg"
 ];
